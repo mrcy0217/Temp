@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<title>Calculator</title>
+
+<style>
+body{
+  margin:0;
+  background:#000;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+  font-family:-apple-system,BlinkMacSystemFont;
+}
+.calculator{ width:390px; max-width:100%; }
+.display{
+  color:white;
+  text-align:right;
+  font-size:64px;
+  padding:60px 20px 10px;
+  min-height:120px;
+}
+.buttons{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:14px;
+  padding:10px;
+}
+button{
+  height:80px;
+  border:none;
+  border-radius:50%;
+  font-size:30px;
+  transition:0.08s;
+}
+button:active{
+  transform:scale(0.92);
+  filter:brightness(1.2);
+}
+.gray{ background:#a5a5a5; }
+.dark{ background:#333; color:white;}
+.orange{ background:#ff9f0a; color:white;}
+.zero{
+  grid-column:span 2;
+  border-radius:40px;
+  text-align:left;
+  padding-left:32px;
+}
+</style>
+</head>
+<body>
+
+<div class="calculator">
+  <div class="display" id="display">0</div>
+  <div class="buttons">
+    <button class="gray" onclick="clearAll()">AC</button>
+    <button class="gray">±</button>
+    <button class="gray">%</button>
+    <button class="orange" onclick="setOperator('/')">÷</button>
+
+    <button class="dark" onclick="append('7')">7</button>
+    <button class="dark" onclick="append('8')">8</button>
+    <button class="dark" onclick="append('9')">9</button>
+    <button class="orange" onclick="setOperator('*')">×</button>
+
+    <button class="dark" onclick="append('4')">4</button>
+    <button class="dark" onclick="append('5')">5</button>
+    <button class="dark" onclick="append('6')">6</button>
+    <button class="orange" onclick="setOperator('-')">−</button>
+
+    <button class="dark" onclick="append('1')">1</button>
+    <button class="dark" onclick="append('2')">2</button>
+    <button class="dark" onclick="append('3')">3</button>
+    <button class="orange" onclick="setOperator('+')">+</button>
+
+    <button class="dark zero" onclick="appendZero()">0</button>
+    <button class="dark" onclick="append('.')">.</button>
+    <button class="orange" onclick="calculate()">=</button>
+  </div>
+</div>
+
+<script>
+let display=document.getElementById("display");
+let current="";
+let operator=null;
+let firstValue=null;
+let magicMode=false;
+let lockButtons=false;
+let zeroTapCount=0;
+let zeroTimer=null;
+let frozenTime=null;
+
+/* 自动全屏（首次点击） */
+document.body.addEventListener("click",()=>{
+  if(document.documentElement.requestFullscreen){
+    document.documentElement.requestFullscreen().catch(()=>{});
+  }
+},{once:true});
+
+/* 5次0暗门 */
+function appendZero(){
+  append('0');
+  zeroTapCount++;
+  clearTimeout(zeroTimer);
+  zeroTimer=setTimeout(()=>zeroTapCount=0,1500);
+  if(zeroTapCount>=5){
+    magicMode=!magicMode;
+    zeroTapCount=0;
+  }
+}
+
+function append(num){
+  if(lockButtons) return;
+  current+=num;
+  display.innerText=current;
+}
+
+function clearAll(){
+  current="";
+  firstValue=null;
+  operator=null;
+  frozenTime=null;
+  display.innerText="0";
+  lockButtons=false;
+}
+
+function setOperator(op){
+  if(lockButtons) return;
+  firstValue=parseFloat(current);
+  operator=op;
+  current="";
+  if(magicMode && op==="+"){
+    frozenTime=getTimeStamp();
+  }
+}
+
+function calculate(){
+  if(firstValue===null) return;
+  let second=parseFloat(current);
+  let result;
+
+  switch(operator){
+    case '+': result=firstValue+second; break;
+    case '-': result=firstValue-second; break;
+    case '*': result=firstValue*second; break;
+    case '/': result=firstValue/second; break;
+  }
+
+  display.innerText=result;
+  current=result.toString();
+  firstValue=null;
+  operator=null;
+  lockButtons=false;
+}
+
+function getTimeStamp(){
+  let now=new Date();
+  let m=String(now.getMonth()+1).padStart(2,'0');
+  let d=String(now.getDate()).padStart(2,'0');
+  let h=String(now.getHours()).padStart(2,'0');
+  let min=String(now.getMinutes()).padStart(2,'0');
+  return parseInt(m+d+h+min);
+}
+
+display.addEventListener("click",function(){
+  if(!magicMode) return;
+  if(operator==="+" && firstValue!==null){
+    let increment=frozenTime-firstValue;
+    current=increment.toString();
+    display.innerText=current;
+    lockButtons=true;
+  }
+});
+
+/* 注册离线缓存 */
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+
+</body>
+</html>
